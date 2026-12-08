@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChatGPT export current conversation JSON MD HTML
 // @namespace    local
-// @version      1.7.0
+// @version      1.7.1
 // @description  Export current ChatGPT conversation from backend data as JSON, Markdown, and HTML.
 // @match        https://chatgpt.com/*
 // @match        https://chat.openai.com/*
@@ -22,7 +22,8 @@
   var domObserver = null;
 
   function getConversationId() {
-    var m = location.pathname.match(/\/c\/([^/?#]+)/);
+    var m = location.pathname.match(/^\/local\/([^/?#]+)\/?$/) ||
+      location.pathname.match(/\/c\/([^/?#]+)/);
     return m ? m[1] : null;
   }
 

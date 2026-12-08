@@ -43,6 +43,6 @@ Si ChatGPT ne fournit aucune destination dans les métadonnées d’une citation
 
 ## Prudence
 
-Hors page de conversation contenant `/c/<id>`, le script garde seulement une surveillance légère de l’URL et du DOM : il supprime le bouton Export s’il existe et ne fait aucune requête backend.
+Le bouton Export apparaît sur les pages de conversation contenant `/c/<id>` et sur les pages `/local/<id>`. Le clic déclenche la lecture via le même endpoint pour les deux routes. Sur les autres pages, le script surveille l’URL et le DOM et retire le bouton s’il est présent.
 
 Le script utilise des endpoints internes de ChatGPT pour lire les données de la conversation courante. Ces endpoints ne sont pas une API publique stable et peuvent changer sans préavis.
