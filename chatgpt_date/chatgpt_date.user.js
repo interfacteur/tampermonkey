@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChatGPT Fixed Title Banner Auto Date
 // @namespace    local
-// @version      1.10.0
+// @version      1.10.1
 // @description  Fixed banner with dated chat title. Conservative server rename after title stabilization.
 // @downloadURL  https://raw.githubusercontent.com/interfacteur/tampermonkey/main/chatgpt_date/chatgpt_date.user.js
 // @updateURL    https://raw.githubusercontent.com/interfacteur/tampermonkey/main/chatgpt_date/chatgpt_date.user.js
@@ -131,6 +131,28 @@
     return "";
   }
 
+  function findProjectTitleInPageHeader(conversationTitle) {
+    if (waitingForFreshTitle || isProvisionalTitle(conversationTitle)) return "";
+
+    var title = removeDateSuffix(cleanDocumentTitle(conversationTitle)).replace(/\s+/g, " ");
+    var buttons = document.querySelectorAll(
+      '[data-app-shell-page-header] button[aria-haspopup="menu"][aria-description]'
+    );
+
+    for (var i = 0; i < buttons.length; i++) {
+      var button = buttons[i];
+      if (button.closest('[aria-hidden="true"], [hidden], [data-app-shell-active-page="false"]')) continue;
+      if (removeDateSuffix(cleanDocumentTitle(button.textContent)).replace(/\s+/g, " ") !== title) continue;
+
+      var description = button.getAttribute("aria-description").trim();
+      var match = description.match(/^(?:projet|project)\s*:\s*(.+)$/i);
+      var projectTitle = match ? cleanProjectCandidate(match[1]) : "";
+      if (projectTitle) return projectTitle;
+    }
+
+    return "";
+  }
+
   function findProjectTitleInDocumentTitle(conversationTitle) {
     var currentTitle = cleanDocumentTitle(document.title);
     var titles = [String(conversationTitle || "").trim()];
@@ -160,6 +182,7 @@
 
     var title = findProjectTitleInLinks(projectId) ||
       findProjectTitleInIdentifiedElements(projectId) ||
+      findProjectTitleInPageHeader(conversationTitle) ||
       findProjectTitleInDocumentTitle(conversationTitle);
 
     if (title) {

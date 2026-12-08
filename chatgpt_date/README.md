@@ -14,7 +14,7 @@ Exemple : `Partition de Goldbach {20250806}`.
 
 Exemple dans le projet `Recherche` : la bannière et l’onglet affichent `Recherche - Partition de Goldbach {20250806}`, tandis que le titre enregistré reste `Partition de Goldbach {20250806}`. Les exports qui utilisent le titre de l’onglet conservent ainsi le contexte du projet sans encombrer l’index du projet ni créer une chaîne de préfixes après un déplacement.
 
-Le nom du projet est recherché à partir de plusieurs signaux concordants : l’identifiant stable présent dans l’URL, les attributs de la ligne de projet (`data-app-action-sidebar-project-id` et `data-app-action-sidebar-project-label`), les autres liens ou attributs DOM associés au même identifiant, puis le préfixe éventuel du titre natif de la page comparé au titre backend de la conversation. Le slug de l’URL n’est pas utilisé comme nom, car il peut perdre la casse et les accents. Si aucun nom fiable n’est trouvé au bout de dix secondes, une alerte orange indique que le titre n’a pas été préfixé. Cette alerte n’est jamais armée pour une conversation ordinaire dont l’URL ne contient aucun identifiant de projet `g-p-…`.
+Le script recherche d’abord le nom du projet dans les liens et attributs associés à l’identifiant stable de l’URL. Il consulte ensuite la description accessible du bouton de titre dans l’en-tête de la conversation, par exemple `Projet : écriture`, puis le préfixe éventuel du titre natif de la page comparé au titre backend de la conversation. Le slug de l’URL peut perdre la casse et les accents. Si aucun nom fiable n’est trouvé au bout de dix secondes, une alerte orange indique que le titre n’a pas été préfixé. Cette alerte n’est jamais armée pour une conversation ordinaire dont l’URL ne contient aucun identifiant de projet `g-p-…`.
 
 ## Comportement attendu
 
@@ -106,7 +106,7 @@ Ergonomie prévue :
 - Le comportement de ChatGPT peut changer sans préavis.
 - Les endpoints internes utilisés par le script peuvent changer ou cesser de fonctionner.
 - Le titre de page peut être fugitivement faux pendant les transitions entre conversations.
-- Dans les projets, la détection du nom rapproche l’identifiant stable du lien `/g/<identifiant>/project` présent dans le fil d’Ariane de l’URL de conversation, qui peut ajouter un slug — éventuellement vide — après cet identifiant. Son rendu tardif ne bloque ni la datation ni la bannière : l’affichage est enrichi localement dès qu’il devient disponible.
+- Dans les projets, le lien du fil d’Ariane ou le bouton de titre peut être rendu après la bannière. Le préfixe est ajouté à l’affichage dès que le script peut lire le nom.
 - Le script dépend de la présence d’un élément `.chatgpt-timestamp` injecté ou rendu dans la page pour calculer la date historique.
 
 ## Dépannage
