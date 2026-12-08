@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChatGPT export current conversation JSON MD HTML
 // @namespace    local
-// @version      1.7.1
+// @version      1.7.2
 // @description  Export current ChatGPT conversation from backend data as JSON, Markdown, and HTML.
 // @match        https://chatgpt.com/*
 // @match        https://chat.openai.com/*
@@ -644,7 +644,36 @@
     return fileReferenceReplacement(ref, marker);
   }
 
-  function normalizeComponentMarkup(str, metadata) {
+  function normalizeIconBullets(text, graphicalBullets) {
+    var levels = [];
+    var previousRowEnd = 0;
+    var rowPattern = /^([ \t]*)(?:([-+*])[ \t]+)?<icon[ \t]+([^<>\r\n]*?)\/>(?:[ \t]*\r?\n)?[ \t]*((?!<icon\b)[^ \t\r\n][^\r\n]*)/gim;
+
+    return text.replace(rowPattern, function (row, spacing, existingMarker, attrs, label, offset) {
+      var name = componentAttribute(attrs, "name").toLowerCase();
+      if (!name) return row;
+
+      if (text.slice(previousRowEnd, offset).trim()) levels = [];
+      previousRowEnd = offset + row.length;
+
+      var indent = spacing.replace(/\t/g, "    ").length;
+      while (levels.length && indent < levels[levels.length - 1]) levels.pop();
+      if (indent !== levels[levels.length - 1]) levels.push(indent);
+
+      var bullet = "";
+      if (graphicalBullets && /^(?:folder(?:-open)?|file(?:-text)?)$/.test(name)) {
+        // Pass a fixed marker to the HTML list renderer without copying component attributes.
+        var type = name.startsWith("folder") ? "folder" : "file";
+        var success = componentAttribute(attrs, "color").toLowerCase() === "success";
+        bullet = "\uE112" + type + (success ? "-success" : "") + "\uE113";
+      }
+
+      var prefix = existingMarker ? spacing + existingMarker : "  ".repeat(levels.length - 1) + "-";
+      return prefix + " " + bullet + label;
+    });
+  }
+
+  function normalizeComponentMarkup(str, metadata, graphicalBullets) {
     var text = String(str || "");
     var protectedCode = [];
 
@@ -655,6 +684,7 @@
     }
 
     text = text.replace(/```[\s\S]*?```/g, protect);
+    text = text.replace(/^[ \t]*(~{3,})[^\r\n]*\r?\n[\s\S]*?^[ \t]*\1~*[ \t]*(?=\r?$)/gm, protect);
     text = text.replace(/`[^`\n]*`/g, protect);
 
     text = text.replace(/<Cite\b([\s\S]*?)\/>/gi, function (_, attrs) {
@@ -688,6 +718,7 @@
     text = text.replace(/<caption\b[^>]*>/gi, "\n\n*");
     text = text.replace(/<\/caption>/gi, "*\n\n");
     text = text.replace(/<\/?(?:box|row|grid|grid-item|text)\b[^>]*>/gi, "\n");
+    text = normalizeIconBullets(text, graphicalBullets);
 
     text = text.replace(/\n[ \t]+\n/g, "\n\n").replace(/\n{3,}/g, "\n\n").trim();
     return text.replace(/\uE110([0-9]+)\uE111/g, function (_, index) {
@@ -723,11 +754,11 @@
     }
   }
 
-  function messageToText(msg) {
+  function messageToText(msg, graphicalBullets) {
     var metadata = msg && msg.metadata;
     var role = msg && msg.author && msg.author.role;
     var text = messageContentToText(msg);
-    if (role === "assistant") text = normalizeComponentMarkup(text, metadata);
+    if (role === "assistant") text = normalizeComponentMarkup(text, metadata, graphicalBullets);
     return resolveContentReferences(text, metadata).trim();
   }
 
@@ -877,7 +908,7 @@
     return { technical: false, category: "Réponse" };
   }
 
-  function getOrderedMessages(convo) {
+  function getOrderedMessages(convo, graphicalBullets) {
     var mapping = convo.mapping || {};
     var rootId = null;
     var out = [];
@@ -905,7 +936,7 @@
         var displayText = messageContentToText(msg);
         var rawText = messageContentToRawText(msg);
         var hasMap = displayText.indexOf("\uE200map\uE201") !== -1;
-        var text = messageToText(msg);
+        var text = messageToText(msg, graphicalBullets);
 
         if (text || rawText || hasMap) {
           var message = {
@@ -1051,9 +1082,9 @@
 
     var safe = escapeHtml(raw)
       .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
-      .replace(/__([^_\n]+)__/g, "<strong>$1</strong>")
+      .replace(/(?<![\p{L}\p{M}\p{N}_])__([^_\n]+)__(?![\p{L}\p{M}\p{N}_])/gu, "<strong>$1</strong>")
       .replace(/\*([^*\n]+)\*/g, "<em>$1</em>")
-      .replace(/_([^_\n]+)_/g, "<em>$1</em>");
+      .replace(/(?<![\p{L}\p{M}\p{N}_])_([^_\n]+)_(?![\p{L}\p{M}\p{N}_])/gu, "<em>$1</em>");
 
     return safe.replace(/\uE100([0-9]+)\uE101/g, function (_, index) {
       return tokens[Number(index)] || "";
@@ -1084,11 +1115,13 @@
     function parseListLine(line) {
       var match = line.match(/^([ \t]*)([-+*]|([0-9]+)[.)])\s+(.+)$/);
       if (!match) return null;
+      var bullet = match[4].match(/^\uE112(folder|file)(-success)?\uE113/);
       return {
         indent: indentation(match[1]),
         type: match[3] ? "ol" : "ul",
         start: match[3] ? Number(match[3]) : null,
-        content: match[4]
+        bullet: bullet,
+        content: bullet ? match[4].slice(bullet[0].length) : match[4]
       };
     }
 
@@ -1205,7 +1238,9 @@
         level.itemOpen = false;
       }
 
-      html.push("<li>" + renderInlineMarkdown(item.content));
+      var bullet = item.bullet;
+      var marker = bullet ? ' class="icon-bullet icon-' + bullet[1] + (bullet[2] ? " icon-success" : "") + '"' : "";
+      html.push("<li" + marker + ">" + renderInlineMarkdown(item.content));
       level.itemOpen = true;
     }
 
@@ -1584,7 +1619,7 @@
     var renderedTitle = conversationUrl
       ? '<a href="' + escapeHtml(conversationUrl) + '" rel="noopener noreferrer" target="_blank">' + escapeHtml(title) + "</a>"
       : escapeHtml(title);
-    var messages = getOrderedMessages(convo);
+    var messages = getOrderedMessages(convo, true);
     var grouped = groupMessagesByTurn(messages);
     var created = convo.create_time ? new Date(convo.create_time * 1000).toISOString() : "";
 
@@ -1632,6 +1667,13 @@
       ".content ul, .content ol { margin: 0 0 14px; padding-left: 26px; }",
       ".content li { margin: 4px 0; }",
       ".content li > ul, .content li > ol { margin: 4px 0; }",
+      ".content .icon-bullet { list-style-type: none; position: relative; --icon-color: #555555; }",
+      ".content .icon-success { --icon-color: #16794a; }",
+      ".icon-bullet::before, .icon-bullet::after { content: ''; position: absolute; box-sizing: border-box; border-color: var(--icon-color); border-style: solid; border-width: 1px; }",
+      ".icon-folder::before { inset-inline-start: -1.32em; top: .55em; width: .87em; height: .53em; border-radius: .12em; }",
+      ".icon-folder::after { inset-inline-start: -1.24em; top: .4em; width: .41em; height: .16em; border-radius: .1em .1em 0 0; border-bottom: 0; }",
+      ".icon-file::before { inset-inline-start: -1.21em; top: .39em; width: .65em; height: .78em; border-radius: .12em; }",
+      ".icon-file::after { inset-inline-start: -1.05em; top: .63em; width: .33em; height: .24em; border-width: 1px 0; }",
       ".content blockquote { margin: 14px 0; padding: 2px 0 2px 16px; border-left: 4px solid #c8c8c8; color: #444444; }",
       ".content blockquote p { margin: 0; }",
       ".content hr { margin: 22px 0; border: 0; border-top: 1px solid #dddddd; }",

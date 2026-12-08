@@ -19,6 +19,8 @@ Les exports Markdown et HTML résolvent les références de contenu fournies par
 - l’export HTML restitue les liens Markdown, le gras, l’italique, les listes imbriquées, les tableaux, les citations, les séparateurs, les titres et les blocs de code courants ;
 - les composants de réponse connus (`Cite`, `FileCite`, `Entity`, `Link`, conteneurs de mise en page et demandes d’illustration) sont convertis en contenu statique sûr plutôt qu’affichés comme du code brut.
 
+Les puces graphiques des réponses deviennent des listes imbriquées. L’export HTML dessine des pictogrammes de dossier et de fichier avec sa feuille de style. L’export Markdown et les pictogrammes inconnus utilisent des puces ordinaires.
+
 L’export HTML ajoute aussi un sommaire des prompts utilisateur. Il reste fixe et défilable sur les écrans suffisamment larges, revient dans le flux sur les écrans plus étroits et n’est pas imprimé.
 
 Les messages techniques sont conservés sans être confondus avec la conversation :
